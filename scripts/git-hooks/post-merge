@@ -1,0 +1,9 @@
+#!/bin/sh
+# Запускается после git merge (например после git pull).
+# Напоминает: sprint brief и ревью roles/skills/subagents.
+
+echo ""
+echo "  [Slime Arena Bot] Код обновлён."
+echo "    Спринт:        npm run sprint:start"
+echo "    Роли/скиллы:   npm run agents:review"
+echo ""

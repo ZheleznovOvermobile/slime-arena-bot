@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+*.log
+.DS_Store
+bot-test-log.txt
+
+# Каталог данных бота целиком (токены, БД, артефакты). Имя задаётся SLIMEARENA_DATA_DIR (по умолчанию slimearena-data).
+slimearena-data/
+
+*.db

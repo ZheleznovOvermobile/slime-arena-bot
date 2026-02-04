@@ -1,0 +1,29 @@
+{
+  "name": "slime-arena-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test dist/ai/behaviourTree.test.js",
+    "validate": "npm test",
+    "sprint:start": "node scripts/sprint-brief.cjs",
+    "sprint:install-hook": "node scripts/install-sprint-hook.cjs",
+    "agents:review": "node scripts/agents-brief.cjs",
+    "stats:writer": "node scripts/stats-writer.cjs",
+    "stats:ingest": "node scripts/ingest-stats-jsonl.cjs"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.6.2",
+    "colyseus.js": "^0.15.24",
+    "dotenv": "^16.4.5",
+    "mistreevous": "^4.3.1",
+    "playwright": "^1.49.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.11",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

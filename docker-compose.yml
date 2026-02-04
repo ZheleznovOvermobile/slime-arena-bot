@@ -1,0 +1,84 @@
+# По умолчанию поднимается только swarm (просто боты, без наблюдателя и без сбора статистики).
+# Сбор статистики + наблюдатель + room-filler: docker compose --profile full up -d
+services:
+  # Узнаёт у ботов, в какой комнате кто играет. GET /room?player=<WATCH_PLAYER_NAME> → roomId.
+  room-discovery:
+    profiles: [full]
+    build: .
+    image: slime-arena-bot:latest
+    environment:
+      - ROOM_DISCOVERY_PORT=3006
+      - ROOM_DISCOVERY_TTL_MS=60000
+    restart: unless-stopped
+    command: ["node", "scripts/room-discovery.cjs"]
+
+  stats-writer:
+    profiles: [full]
+    build: .
+    image: slime-arena-bot:latest
+    ports:
+      - "3005:3005"
+    environment:
+      - STATS_WRITER_PORT=3005
+      - STATS_WRITER_PATH=/app/slimearena-data/db/stats.jsonl
+      - STATS_WRITER_DB_PATH=/app/slimearena-data/db/stats-writer.db
+      - STATS_WRITER_ROTATE_MB=256
+      - STATS_WRITER_ROTATE_KEEP=5
+    volumes:
+      - ./slimearena-data:/app/slimearena-data
+    restart: unless-stopped
+    command: ["node", "scripts/stats-writer.cjs"]
+
+  # Наблюдатель за игроком: спрашивает room-discovery, подключается joinById, пишет в WATCH_DB_PATH
+  watch-player:
+    profiles: [full]
+    build: .
+    image: slime-arena-bot:latest
+    environment:
+      - WS_URL=${WS_URL:-ws://host.docker.internal:2567}
+      - META_URL=${META_URL:-http://host.docker.internal:3000}
+      - BOT_MODE=watch
+      - BOT_NAME=Watcher
+      - WATCH_PLAYER_NAME=${WATCH_PLAYER_NAME:-Player}
+      - WATCH_DB_PATH=/app/slimearena-data/db/watch.db
+      - WATCH_INTERVAL_MS=15000
+      - DISCOVERY_URL=http://room-discovery:3006
+      - DISCOVERY_POLL_MS=10000
+    volumes:
+      - ./slimearena-data:/app/slimearena-data
+    restart: unless-stopped
+    depends_on: [room-discovery]
+    command: ["node", "dist/cli.js", "--mode", "watch", "--name", "Watcher"]
+
+  # Заполнение всех комнат "arena" ботами: опрашивает getAvailableRooms, в каждую новую комнату добавляет N ботов (joinById).
+  # Чтобы боты были везде (браузер, мобилка, matchmaking) — запусти с профилем full или room-filler отдельно.
+  room-filler:
+    profiles: [full]
+    build: .
+    image: slime-arena-bot:latest
+    environment:
+      - WS_URL=${WS_URL:-ws://host.docker.internal:2567}
+      - META_URL=${META_URL:-http://host.docker.internal:3000}
+      - BOTS_PER_ROOM=5
+      - ROOM_FILLER_POLL_MS=15000
+      - USE_MATCHMAKING=0
+    restart: unless-stopped
+    command: ["node", "scripts/run-room-filler.cjs"]
+
+  # Рой до 10 ботов, новый каждые 20 с (под ~10 игроков на комнату, матч 180 с). A/B: 5 control, 5 treatment.
+  # По умолчанию запускается только swarm (без профиля) — просто боты, без сбора статистики и без наблюдателя.
+  swarm:
+    build: .
+    image: slime-arena-bot:latest
+    environment:
+      - WS_URL=${WS_URL:-ws://host.docker.internal:2567}
+      - META_URL=${META_URL:-http://host.docker.internal:3000}
+      - BOT_MODE=headless
+      - COLLECT_DB=0
+      - USE_MATCHMAKING=0
+      - BOT_FIRST_DELAY_MS=0
+      - BOT_STAGGER_MS=20000
+    volumes:
+      - ./slimearena-data:/app/slimearena-data
+    restart: unless-stopped
+    command: ["node", "scripts/run-swarm.cjs", "10", "--ab", "--infinite"]

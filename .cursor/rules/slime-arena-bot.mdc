@@ -1,0 +1,42 @@
+---
+description: Контекст проекта Slime Arena Bot — архитектура, ИИ, тесты, запуск
+globs: src/**/*
+alwaysApply: true
+---
+
+# Slime Arena Bot
+
+## Назначение
+Бот для игры Slime Arena (Colyseus). **Запуск только через Docker.** В контейнере — режим headless (WebSocket). ИИ — поведенческое дерево (mistreevous).
+
+## Структура
+- `src/config.ts` — конфиг из ENV, в т.ч. `AiConfig` (пороги ИИ: dangerMassRatio, dangerRadius, biteThreshold, huntRadius, wanderSpeed, abilityChance).
+- `src/ai/blackboard.ts` — черновая доска (вход: me, orbs, players, dangerousPlayers, safeZones, phase; выход: moveX, moveY, lastAction).
+- `src/ai/behaviourTree.ts` — дерево решений; принимает `Blackboard` и `AiConfig`. Действия: Idle, Flee, SafeZone, Hunt, Orb, Wander.
+- `src/runner/headless.ts` — подключение к комнате, тик (обновление blackboard, step дерева, sendInput), переподключение при onLeave/onError.
+- `src/runner/browser.ts` — Playwright, клики и движение мыши.
+
+## Тесты
+- `npm test` — unit-тесты БТ: мок blackboard → проверка `output.lastAction` и направления движения.
+- Тесты: `src/ai/behaviourTree.test.ts`, после сборки: `node --test dist/ai/behaviourTree.test.js`.
+
+## Конфиг ИИ (.env)
+Опционально: `AI_DANGER_MASS_RATIO`, `AI_DANGER_RADIUS`, `AI_BITE_THRESHOLD`, `AI_HUNT_RADIUS`, `AI_WANDER_SPEED`, `AI_ABILITY_CHANCE`. См. `.env.example`.
+
+## Запуск (только Docker)
+- Справочник: `docs/RUN_SCRIPTS.md`.
+- Запуск: `docker compose up --build -d` или `docker compose up -d stats-writer swarm`. Конфиг — `.env`.
+
+## Оркестрация до 10k массы
+
+**Cursor Agent ведёт цикл.** При запросе «добейся 10k», «крути оркестрацию», «оркестрируй агентами» — открыть \`docs/ORCHESTRATION.md\` и выполнять цикл: запуск только через Docker (\`docker compose up -d stats-writer swarm\`), чтение данных через \`curl http://localhost:3005/analysis\` и при необходимости \`slimearena-data/artifacts/best.json\`, \`slimearena-data/db/\`; правки .env или кода; пересборка/перезапуск; повтор до max mass ≥ 10 000. Подзадачи из AGENTS.md — по необходимости.
+
+## Спринт и ревью агентов
+
+- **Спринт (код):** \`npm run sprint:start\` — генерирует \`docs/SPRINT_BRIEF.md\`. Процесс разработки спринта идёт **в Cursor**: пользователь открывает бриф, даёт задачу в чат (например «возьми задачи из SPRINT_BRIEF и реализуй 1–2 пункта»); агент правит код, запускает validate; пользователь видит всё в чате, в диффах и в терминале. Подробно: \`docs/DEV_CYCLE.md\` — раздел «Как запустить спринт и видеть процесс в Cursor».
+- **Роли / rules / skills / subagents:** \`npm run agents:review\` — генерирует \`docs/AGENTS_BRIEF.md\`. При запросе про улучшение ролей, скиллов или субагентов — предложить \`npm run agents:review\` и открыть бриф.
+
+## Соглашения
+- Секреты только через .env; в коде не хардкодить.
+- Логи для отладки в stderr (`console.error`) чтобы в Docker не буферились.
+- Изменения в БТ покрывать тестами в `behaviourTree.test.ts`.
